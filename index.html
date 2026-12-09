@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中文快樂學堂 - 繁體中文互動學習遊戲</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts 繁體中文圓體與楷體風格字體 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* 自訂字體與童趣視覺風格 */
+        body {
+            font-family: 'Zen Maru Gothic', 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #FEF9C3 0%, #E0F2FE 50%, #FCE7F3 100%);
+            min-height: 100vh;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 遊戲卡片立體按鈕風格 */
+        .game-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15);
+        }
+        .game-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15);
+        }
+        .game-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+        }
+
+        /* 導覽列分頁按鈕 */
+        .nav-tab {
+            transition: all 0.2s ease;
+        }
+        .nav-tab.active {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 15px -3px rgba(59, 130, 246, 0.35);
+        }
+
+        /* 彈跳與搖晃動畫 */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            70% { transform: scale(1.08); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        /* 畫布觸控防捲動 */
+        canvas {
+            touch-action: none;
+        }
+
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #93C5FD;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col">
+
+    <!-- 頂部導覽與積分列 -->
+    <header class="bg-white/90 backdrop-blur-md shadow-md sticky top-0 z-40 border-b-4 border-amber-300">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <!-- 網站標題與吉祥物 -->
+                <div class="flex items-center gap-2.5">
+                    <div class="w-11 h-11 bg-gradient-to-tr from-amber-400 to-orange-500 rounded-2xl flex items-center justify-center text-2xl shadow-md animate-float">
+                        🐼
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-black tracking-wide bg-gradient-to-r from-orange-500 via-pink-500 to-indigo-600 bg-clip-text text-transparent">
+                            中文快樂學堂
+                        </h1>
+                        <p class="text-xs text-slate-500 font-medium hidden sm:block">趣味繁體中文互動學習闖關</p>
+                    </div>
+                </div>
+
+                <!-- 積分、徽章與音效開關 -->
+                <div class="flex items-center gap-2 sm:gap-4">
+                    <!-- 關卡完成進度徽章 -->
+                    <div class="hidden md:flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200" title="關卡徽章進度">
+                        <span class="text-xs font-bold text-slate-500 mr-1">徽章：</span>
+                        <span id="badge-1" class="w-6 h-6 rounded-full bg-slate-200 text-slate-400 flex items-center justify-center text-xs font-bold transition-all" title="寫字小達人">筆</span>
+                        <span id="badge-2" class="w-6 h-6 rounded-full bg-slate-200 text-slate-400 flex items-center justify-center text-xs font-bold transition-all" title="配對神射手">圖</span>
+                        <span id="badge-3" class="w-6 h-6 rounded-full bg-slate-200 text-slate-400 flex items-center justify-center text-xs font-bold transition-all" title="順風耳高手">聽</span>
+                        <span id="badge-4" class="w-6 h-6 rounded-full bg-slate-200 text-slate-400 flex items-center justify-center text-xs font-bold transition-all" title="造句大作家">句</span>
+                    </div>
+
+                    <!-- 星星總積分 -->
+                    <div class="flex items-center gap-1.5 bg-amber-100 border-2 border-amber-300 px-3.5 py-1.5 rounded-full shadow-inner">
+                        <span class="text-xl leading-none">⭐</span>
+                        <span id="total-stars" class="font-black text-amber-700 text-lg leading-none">0</span>
+                    </div>
+
+                    <!-- 音效開關按鈕 -->
+                    <button id="sound-toggle" onclick="toggleSound()" class="p-2.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-700 border-2 border-sky-300 transition active:scale-95" title="開啟或關閉音效">
+                        <span id="sound-icon" class="text-lg leading-none">🔊</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 四大遊戲關卡導覽分頁 -->
+            <nav class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mt-3 pt-2 border-t border-slate-100">
+                <button onclick="switchTab(1)" id="tab-1" class="nav-tab active flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl font-bold text-sm sm:text-base bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow">
+                    <span>✍️</span>
+                    <span>1. 寫字練習</span>
+                </button>
+                <button onclick="switchTab(2)" id="tab-2" class="nav-tab flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl font-bold text-sm sm:text-base bg-white text-slate-600 hover:bg-amber-50 border-2 border-slate-200">
+                    <span>🃏</span>
+                    <span>2. 配對圖卡</span>
+                </button>
+                <button onclick="switchTab(3)" id="tab-3" class="nav-tab flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl font-bold text-sm sm:text-base bg-white text-slate-600 hover:bg-emerald-50 border-2 border-slate-200">
+                    <span>🎧</span>
+                    <span>3. 聆聽選詞</span>
+                </button>
+                <button onclick="switchTab(4)" id="tab-4" class="nav-tab flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl font-bold text-sm sm:text-base bg-white text-slate-600 hover:bg-indigo-50 border-2 border-slate-200">
+                    <span>🧩</span>
+                    <span>4. 選詞成句</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 主遊戲內容區域 -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7">
+
+        <!-- 提示訊息橫幅（替代 alert） -->
+        <div id="toast-banner" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-4">
+            <div id="toast-content" class="bg-slate-800/95 text-white px-6 py-3 rounded-full shadow-2xl font-bold text-base sm:text-lg flex items-center gap-2 border-2 border-white/20">
+                <span id="toast-icon">✨</span>
+                <span id="toast-text">提示訊息</span>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             第一部分：寫字練習
+        ========================================== -->
+        <section id="section-1" class="game-section animate-pop">
+            <div class="bg-white/95 rounded-3xl shadow-xl border-4 border-rose-200 p-4 sm:p-6">
+                <!-- 關卡標題與說明 -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-rose-100">
+                    <div>
+                        <span class="inline-block bg-rose-100 text-rose-600 text-xs font-black px-3 py-1 rounded-full mb-1">關卡一</span>
+                        <h2 class="text-xl sm:text-2xl font-black text-slate-800">✍️ 繁體字描紅寫字練習</h2>
+                    </div>
+                    <p class="text-sm text-slate-500 font-medium">選擇詞語，聽發音後在米字格內練習書寫！</p>
+                </div>
+
+                <!-- 詞語選擇按鈕列 -->
+                <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 my-4" id="write-word-selector">
+                    <!-- 由 JS 動態生成 5 個核心詞語按鈕 -->
+                </div>
+
+                <!-- 寫字工作區 -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center mt-4">
+                    <!-- 左側：詞語資訊卡與發音 -->
+                    <div class="lg:col-span-5 bg-gradient-to-br from-rose-50 to-orange-50 rounded-2xl p-5 border-2 border-rose-200 flex flex-col items-center text-center">
+                        <div id="write-illustration" class="w-24 h-24 bg-white rounded-2xl shadow-sm flex items-center justify-center mb-3 border border-rose-100">
+                            <!-- SVG 插畫 -->
+                        </div>
+                        <div class="text-sm font-bold text-rose-500 tracking-wider mb-1" id="write-pinyin">gōng yuán / ㄍㄨㄥ ㄩㄢˊ</div>
+                        <h3 class="text-4xl font-black text-slate-800 tracking-widest mb-2" id="write-target-title">公園</h3>
+                        <p class="text-slate-600 text-sm sm:text-base bg-white/80 px-4 py-2.5 rounded-xl border border-rose-100 mb-4 leading-relaxed" id="write-meaning">
+                            供公眾遊覽、休息和進行文體活動的園林場所。
+                        </p>
+
+                        <!-- 朗讀按鈕 -->
+                        <div class="flex gap-2 w-full">
+                            <button onclick="speakCurrentWriteWord(1.0)" class="game-btn flex-1 bg-amber-400 hover:bg-amber-500 text-amber-950 font-black py-3 px-4 rounded-xl flex items-center justify-center gap-2">
+                                <span>🔊</span> <span>標準朗讀</span>
+                            </button>
+                            <button onclick="speakCurrentWriteWord(0.6)" class="game-btn bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold py-3 px-3.5 rounded-xl flex items-center justify-center gap-1" title="慢速朗讀">
+                                <span>🐢</span> <span class="text-sm">慢速</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 右側：雙字米字格手寫畫布與畫筆工具 -->
+                    <div class="lg:col-span-7 flex flex-col items-center">
+                        <!-- 畫筆設定工具列 -->
+                        <div class="flex flex-wrap items-center justify-center gap-3 bg-slate-100 p-2.5 rounded-2xl mb-3 w-full border border-slate-200">
+                            <!-- 顏色選擇 -->
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-bold text-slate-500 mr-1">顏色：</span>
+                                <button onclick="setBrushColor('#1e293b')" class="color-btn w-7 h-7 rounded-full bg-slate-800 ring-2 ring-offset-2 ring-slate-800 transition" data-color="#1e293b" title="墨黑色"></button>
+                                <button onclick="setBrushColor('#e11d48')" class="color-btn w-7 h-7 rounded-full bg-rose-600 transition" data-color="#e11d48" title="朱紅色"></button>
+                                <button onclick="setBrushColor('#2563eb')" class="color-btn w-7 h-7 rounded-full bg-blue-600 transition" data-color="#2563eb" title="寶藍色"></button>
+                                <button onclick="setBrushColor('#059669')" class="color-btn w-7 h-7 rounded-full bg-emerald-600 transition" data-color="#059669" title="翠綠色"></button>
+                            </div>
+                            <div class="h-5 w-px bg-slate-300 hidden sm:block"></div>
+                            <!-- 粗細選擇 -->
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-bold text-slate-500 mr-1">粗細：</span>
+                                <button onclick="setBrushSize(6)" class="size-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300" data-size="6">細</button>
+                                <button onclick="setBrushSize(12)" class="size-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500 text-white border border-rose-500" data-size="12">中</button>
+                                <button onclick="setBrushSize(18)" class="size-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300" data-size="18">粗</button>
+                            </div>
+                            <div class="h-5 w-px bg-slate-300 hidden sm:block"></div>
+                            <!-- 描紅底字顯示開關 -->
+                            <button onclick="toggleGuideText()" id="guide-toggle-btn" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-200 text-amber-900 border border-amber-300">
+                                👁️ 描紅底字：開
+                            </button>
+                        </div>
+
+                        <!-- 畫布容器 -->
+                        <div id="canvas-wrapper" class="w-full max-w-[560px] aspect-[2/1] bg-[#FFFDF7] rounded-2xl border-4 border-rose-400 shadow-inner relative overflow-hidden cursor-crosshair touch-none select-none">
+                            <canvas id="writing-canvas" class="w-full h-full block touch-none"></canvas>
+                        </div>
+
+                        <!-- 畫布操作與完成按鈕 -->
+                        <div class="flex flex-wrap items-center justify-center gap-3 mt-4 w-full max-w-[520px]">
+                            <button onclick="undoStroke()" class="game-btn bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 px-4 rounded-xl flex items-center gap-1.5">
+                                <span>↩️</span> <span>復原一筆</span>
+                            </button>
+                            <button onclick="clearCanvas()" class="game-btn bg-orange-100 hover:bg-orange-200 text-orange-800 font-bold py-2.5 px-4 rounded-xl flex items-center gap-1.5 border border-orange-300">
+                                <span>🧹</span> <span>清除重寫</span>
+                            </button>
+                            <button onclick="completeWritingWord()" class="game-btn flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black py-2.5 px-5 rounded-xl flex items-center justify-center gap-2 shadow-md">
+                                <span>🌟</span> <span>完成寫字領星星</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             第二部分：配對圖卡
+        ========================================== -->
+        <section id="section-2" class="game-section hidden animate-pop">
+            <div class="bg-white/95 rounded-3xl shadow-xl border-4 border-amber-200 p-4 sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-amber-100">
+                    <div>
+                        <span class="inline-block bg-amber-100 text-amber-700 text-xs font-black px-3 py-1 rounded-full mb-1">關卡二</span>
+                        <h2 class="text-xl sm:text-2xl font-black text-slate-800">🃏 圖文配對大挑戰</h2>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-sm font-bold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200">
+                            進度：<span id="match-progress">0</span> / 5
+                        </span>
+                        <button onclick="initMatchGame()" class="game-btn bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold text-sm px-3.5 py-2 rounded-xl flex items-center gap-1">
+                            <span>🔄</span> <span>重新洗牌</span>
+                        </button>
+                    </div>
+                </div>
+
+                <p class="text-center text-slate-600 font-medium my-3 text-sm sm:text-base">
+                    先點選一張「情境圖卡」，再點選對應的「繁體詞語卡」完成配對！
+                </p>
+
+                <!-- 配對遊戲雙欄網格 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
+                    <!-- 左欄：圖卡區 -->
+                    <div class="bg-amber-50/70 p-4 rounded-2xl border-2 border-amber-200">
+                        <h3 class="text-center font-black text-amber-800 mb-3 text-base">🖼️ 情境圖卡</h3>
+                        <div id="match-images-col" class="grid grid-cols-1 gap-3">
+                            <!-- 由 JS 動態生成圖卡 -->
+                        </div>
+                    </div>
+
+                    <!-- 右欄：詞語卡區 -->
+                    <div class="bg-sky-50/70 p-4 rounded-2xl border-2 border-sky-200">
+                        <h3 class="text-center font-black text-sky-800 mb-3 text-base">🏷️ 繁體詞語卡</h3>
+                        <div id="match-words-col" class="grid grid-cols-1 gap-3">
+                            <!-- 由 JS 動態生成詞語卡 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             第三部分：聆聽選詞
+        ========================================== -->
+        <section id="section-3" class="game-section hidden animate-pop">
+            <div class="bg-white/95 rounded-3xl shadow-xl border-4 border-emerald-200 p-4 sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-emerald-100">
+                    <div>
+                        <span class="inline-block bg-emerald-100 text-emerald-700 text-xs font-black px-3 py-1 rounded-full mb-1">關卡三</span>
+                        <h2 class="text-xl sm:text-2xl font-black text-slate-800">🎧 聆聽語音選詞語</h2>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
+                            題號：<span id="listen-q-num">1</span> / 5
+                        </span>
+                        <button onclick="initListenGame()" class="game-btn bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-sm px-3 py-2 rounded-xl">
+                            🔄 重新開始
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 聽力播放器與題目區 -->
+                <div class="max-w-2xl mx-auto my-6 text-center">
+                    <div class="bg-gradient-to-b from-emerald-50 to-teal-50 rounded-3xl p-6 border-2 border-emerald-200 shadow-inner">
+                        <p class="text-slate-600 font-bold mb-4">請仔細聆聽語音，選出聽到的繁體中文詞語：</p>
+                        
+                        <div class="flex flex-wrap items-center justify-center gap-4">
+                            <button onclick="playListenQuestion(1.0)" class="game-btn bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-black text-lg px-7 py-4 rounded-2xl flex items-center gap-3 shadow-lg">
+                                <span class="text-2xl">🔊</span>
+                                <span>播放語音</span>
+                            </button>
+                            <button onclick="playListenQuestion(0.6)" class="game-btn bg-white hover:bg-emerald-50 text-emerald-700 border-2 border-emerald-300 font-bold px-5 py-4 rounded-2xl flex items-center gap-2">
+                                <span class="text-xl">🐢</span>
+                                <span>慢速重聽</span>
+                            </button>
+                        </div>
+
+                        <div id="listen-hint-box" class="mt-4 text-sm text-teal-700 font-medium hidden">
+                            💡 提示：<span id="listen-hint-text"></span>
+                        </div>
+                    </div>
+
+                    <!-- 四個選項卡片 -->
+                    <div id="listen-options-grid" class="grid grid-cols-2 gap-3 sm:gap-4 mt-6">
+                        <!-- 由 JS 動態生成 -->
+                    </div>
+
+                    <!-- 回饋與下一題按鈕 -->
+                    <div id="listen-feedback" class="mt-6 hidden">
+                        <div id="listen-feedback-msg" class="text-lg font-black mb-3"></div>
+                        <button onclick="nextListenQuestion()" id="listen-next-btn" class="game-btn bg-amber-400 hover:bg-amber-500 text-amber-950 font-black px-8 py-3 rounded-xl text-base">
+                            下一題 ➡️
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             第四部分：選詞成句
+        ========================================== -->
+        <section id="section-4" class="game-section hidden animate-pop">
+            <div class="bg-white/95 rounded-3xl shadow-xl border-4 border-indigo-200 p-4 sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-indigo-100">
+                    <div>
+                        <span class="inline-block bg-indigo-100 text-indigo-700 text-xs font-black px-3 py-1 rounded-full mb-1">關卡四</span>
+                        <h2 class="text-xl sm:text-2xl font-black text-slate-800">🧩 選詞重組完整句子</h2>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-sm font-bold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-xl border border-indigo-200">
+                            題號：<span id="sentence-q-num">1</span> / 5
+                        </span>
+                        <button onclick="initSentenceGame()" class="game-btn bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold text-sm px-3 py-2 rounded-xl">
+                            🔄 重新開始
+                        </button>
+                    </div>
+                </div>
+
+                <div class="max-w-3xl mx-auto my-5">
+                    <!-- 目標關鍵詞提示 -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50 px-4 py-3 rounded-2xl border border-indigo-200 mb-4">
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm font-bold text-indigo-600">本題核心詞語：</span>
+                            <span id="sentence-keyword" class="bg-indigo-600 text-white font-black px-3 py-1 rounded-lg text-base">公園</span>
+                        </div>
+                        <button onclick="speakSentenceHint()" class="text-sm font-bold text-indigo-700 hover:text-indigo-900 bg-white px-3 py-1.5 rounded-xl border border-indigo-200 flex items-center gap-1.5 shadow-sm active:scale-95">
+                            <span>🔊</span> <span>聽句子語音提示</span>
+                        </button>
+                    </div>
+
+                    <!-- 作答區（已選詞塊槽位） -->
+                    <div class="mb-2 flex items-center justify-between">
+                        <span class="text-sm font-bold text-slate-600">👇 請依序點擊下方詞塊組成通順的句子（點擊已選詞塊可退回）：</span>
+                        <button onclick="resetCurrentSentence()" class="text-xs font-bold text-rose-500 hover:underline">清空重排</button>
+                    </div>
+                    <div id="sentence-answer-box" class="min-h-[84px] bg-slate-50 border-3 border-dashed border-indigo-300 rounded-2xl p-3.5 flex flex-wrap items-center gap-2.5 transition-colors">
+                        <span class="text-slate-400 text-sm font-medium w-full text-center" id="sentence-placeholder">點擊下方的詞語積木放入這裡...</span>
+                    </div>
+
+                    <!-- 詞塊池（打亂順序的詞語積木） -->
+                    <div class="mt-5">
+                        <span class="text-sm font-bold text-slate-600 block mb-2">🧱 詞語積木庫：</span>
+                        <div id="sentence-bank-box" class="min-h-[76px] bg-indigo-50/50 rounded-2xl p-3.5 border border-indigo-100 flex flex-wrap items-center justify-center gap-2.5">
+                            <!-- 由 JS 動態生成詞塊 -->
+                        </div>
+                    </div>
+
+                    <!-- 檢查答案按鈕 -->
+                    <div class="mt-6 flex justify-center gap-3">
+                        <button onclick="checkSentenceAnswer()" id="sentence-check-btn" class="game-btn bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-black text-lg px-8 py-3.5 rounded-2xl shadow-lg flex items-center gap-2">
+                            <span>✅</span> <span>檢查句子</span>
+                        </button>
+                        <button onclick="nextSentenceQuestion()" id="sentence-next-btn" class="hidden game-btn bg-amber-400 hover:bg-amber-500 text-amber-950 font-black text-lg px-8 py-3.5 rounded-2xl shadow-lg">
+                            下一題 ➡️
+                        </button>
+                    </div>
+
+                    <!-- 解析回饋區 -->
+                    <div id="sentence-feedback" class="hidden mt-5 p-4 rounded-2xl border-2 text-center">
+                        <p id="sentence-feedback-title" class="text-lg font-black mb-1"></p>
+                        <p id="sentence-feedback-detail" class="text-sm font-medium"></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="text-center py-4 text-xs text-slate-500 font-medium">
+        中文快樂學堂 • 繁體中文互動教學遊戲 • 支援電腦滑鼠與平板手機觸控操作
+    </footer>
+
+    <!-- ==========================================
+         JavaScript 核心邏輯與遊戲互動
+    ========================================== -->
+    <script>
+        // ==========================================
+        // 1. 核心詞庫與遊戲資料設定（全部標準繁體中文）
+        // ==========================================
+        const VOCABULARY_DATA = [
+            {
+                id: 'gongyuan',
+                word: '公園',
+                pinyin: 'gōng yuán  |  ㄍㄨㄥ ㄩㄢˊ',
+                meaning: '供大眾散步、休息、遊戲和欣賞風景的公共園林。',
+                distractors: ['花園', '動物園', '校園'],
+                sceneDesc: '綠樹、長椅與滑梯的休閒場所',
+                sentenceParts: ['我們', '週末', '一起', '去', '公園', '散步。'],
+                fullSentence: '我們週末一起去公園散步。',
+                grammarNote: '句型結構：主語（我們）+ 時間（週末）+ 副詞（一起）+ 動詞（去）+ 地點（公園）+ 目的（散步）。',
+                svg: `<svg viewBox="0 0 100 100" class="w-16 h-16">
+                        <rect width="100" height="100" rx="18" fill="#DCFCE7"/>
+                        <circle cx="80" cy="22" r="10" fill="#FACC15"/>
+                        <path d="M0 78 Q50 68 100 78 L100 100 L0 100 Z" fill="#4ADE80"/>
+                        <rect x="24" y="48" width="8" height="30" rx="2" fill="#92400E"/>
+                        <circle cx="28" cy="38" r="18" fill="#16A34A"/>
+                        <circle cx="18" cy="44" r="12" fill="#22C55E"/>
+                        <circle cx="38" cy="44" r="12" fill="#22C55E"/>
+                        <rect x="52" y="62" width="32" height="5" rx="2" fill="#D97706"/>
+                        <rect x="56" y="67" width="4" height="11" fill="#78350F"/>
+                        <rect x="76" y="67" width="4" height="11" fill="#78350F"/>
+                      </svg>`
+            },
+            {
+                id: 'daoda',
+                word: '到達',
+                pinyin: 'dào dá  |  ㄉㄠˋ ㄉㄚˊ',
+                meaning: '經過一段路程後，來到了原本計畫要去的目的地。',
+                distractors: ['出發', '轉彎', '經過'],
+                sceneDesc: '火車順利抵達終點站台',
+                sentenceParts: ['火車', '準時', '到達', '美麗的', '目的地。'],
+                fullSentence: '火車準時到達美麗的目的地。',
+                grammarNote: '「到達」後面通常直接接地點或目的地名詞。',
+                svg: `<svg viewBox="0 0 100 100" class="w-16 h-16">
+                        <rect width="100" height="100" rx="18" fill="#E0F2FE"/>
+                        <line x1="10" y1="82" x2="90" y2="82" stroke="#64748B" stroke-width="4" stroke-linecap="round"/>
+                        <rect x="18" y="38" width="46" height="36" rx="8" fill="#3B82F6"/>
+                        <rect x="24" y="45" width="14" height="12" rx="3" fill="#BAE6FD"/>
+                        <rect x="43" y="45" width="14" height="12" rx="3" fill="#BAE6FD"/>
+                        <circle cx="28" cy="76" r="6" fill="#1E293B"/>
+                        <circle cx="54" cy="76" r="6" fill="#1E293B"/>
+                        <line x1="76" y1="25" x2="76" y2="80" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+                        <polygon points="76,26 94,34 76,42" fill="#EF4444"/>
+                      </svg>`
+            },
+            {
+                id: 'luxing',
+                word: '旅行',
+                pinyin: 'lǚ xíng  |  ㄌㄩˇ ㄒㄧㄥˊ',
+                meaning: '為了遊覽、觀光或體驗生活而前往其他地方。',
+                distractors: ['散步', '跑步', '搬家'],
+                sceneDesc: '拖著行李箱搭飛機去觀光',
+                sentenceParts: ['全家人', '暑假', '計畫', '去', '國外', '旅行。'],
+                fullSentence: '全家人暑假計畫去國外旅行。',
+                grammarNote: '「去 + 地點 + 旅行」是繁體中文表達出遊的常用搭配。',
+                svg: `<svg viewBox="0 0 100 100" class="w-16 h-16">
+                        <rect width="100" height="100" rx="18" fill="#FEF3C7"/>
+                        <path d="M22 30 L42 24 L36 34 L50 32 L32 42 L28 35 Z" fill="#0284C7"/>
+                        <rect x="34" y="44" width="32" height="40" rx="6" fill="#F97316"/>
+                        <path d="M43 44 L43 34 L57 34 L57 44" fill="none" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+                        <line x1="42" y1="44" x2="42" y2="84" stroke="#FDBA74" stroke-width="3"/>
+                        <line x1="58" y1="44" x2="58" y2="84" stroke="#FDBA74" stroke-width="3"/>
+                        <circle cx="40" cy="87" r="4" fill="#1E293B"/>
+                        <circle cx="60" cy="87" r="4" fill="#1E293B"/>
+                      </svg>`
+            },
+            {
+                id: 'xihuan',
+                word: '喜歡',
+                pinyin: 'xǐ huān  |  ㄒㄧˇ ㄏㄨㄢ',
+                meaning: '對人或事物有好感、感到愉快與喜愛。',
+                distractors: ['討厭', '擔心', '害怕'],
+                sceneDesc: '開心地比出愛心與微笑',
+                sentenceParts: ['弟弟', '非常', '喜歡', '閱讀', '故事書。'],
+                fullSentence: '弟弟非常喜歡閱讀故事書。',
+                grammarNote: '程度副詞「非常」放在心理動詞「喜歡」前面，加強喜愛的程度。',
+                svg: `<svg viewBox="0 0 100 100" class="w-16 h-16">
+                        <rect width="100" height="100" rx="18" fill="#FCE7F3"/>
+                        <path d="M50 80 C20 60 15 35 32 25 C42 19 50 28 50 32 C50 28 58 19 68 25 C85 35 80 60 50 80 Z" fill="#F43F5E"/>
+                        <circle cx="40" cy="46" r="3" fill="#FFF"/>
+                        <circle cx="60" cy="46" r="3" fill="#FFF"/>
+                        <path d="M43 55 Q50 62 57 55" fill="none" stroke="#FFF" stroke-width="3" stroke-linecap="round"/>
+                      </svg>`
+            },
+            {
+                id: 'huodong',
+                word: '活動',
+                pinyin: 'huó dòng  |  ㄏㄨㄛˊ ㄉㄨㄥˋ',
+                meaning: '為達到某種目的而舉辦的團體遊戲、運動或聚會。',
+                distractors: ['安靜', '休息', '睡覺'],
+                sceneDesc: '大家在彩旗下一起參加趣味運動',
+                sentenceParts: ['我', '最喜歡', '參加', '學校的', '戶外', '活動。'],
+                fullSentence: '我最喜歡參加學校的戶外活動。',
+                grammarNote: '「參加 + 活動」是最常見的動賓詞語搭配。',
+                svg: `<svg viewBox="0 0 100 100" class="w-16 h-16">
+                        <rect width="100" height="100" rx="18" fill="#EDE9FE"/>
+                        <path d="M12 22 Q50 32 88 22" fill="none" stroke="#6366F1" stroke-width="3"/>
+                        <polygon points="20,24 30,26 25,38" fill="#F43F5E"/>
+                        <polygon points="45,27 55,27 50,39" fill="#F59E0B"/>
+                        <polygon points="70,26 80,24 75,38" fill="#10B981"/>
+                        <circle cx="35" cy="54" r="8" fill="#FDBA74"/>
+                        <path d="M22 82 Q35 64 48 82" fill="#3B82F6"/>
+                        <circle cx="65" cy="54" r="8" fill="#FDBA74"/>
+                        <path d="M52 82 Q65 64 78 82" fill="#EC4899"/>
+                      </svg>`
+            }
+        ];
+
+        // ==========================================
+        // 2. 全域狀態管理與 Web Audio 音效合成器
+        // ==========================================
+        const state = {
+            stars: 0,
+            soundEnabled: true,
+            completedWords: new Set(),
+            badges: { 1: false, 2: false, 3: false, 4: false },
+            currentTab: 1
+        };
+
+        // Web Audio API 音效引擎（無需外部音檔）
+        let audioCtx = null;
+        function getAudioCtx() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playSound(type) {
+            if (!state.soundEnabled) return;
+            try {
+                const ctx = getAudioCtx();
+                const now = ctx.currentTime;
+
+                if (type === 'click') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'success') {
+                    // 歡快三連音 Do-Mi-Sol
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((freq, idx) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                        gain.gain.setValueAtTime(0.2, now + idx * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.08 + 0.25);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + idx * 0.08);
+                        osc.stop(now + idx * 0.08 + 0.25);
+                    });
+                } else if (type === 'error') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.linearRampToValueAtTime(160, now + 0.25);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'fanfare') {
+                    const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+                    notes.forEach((freq, idx) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+                        gain.gain.setValueAtTime(0.22, now + idx * 0.1);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.1 + 0.3);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + idx * 0.1);
+                        osc.stop(now + idx * 0.1 + 0.3);
+                    });
+                }
+            } catch (e) {
+                console.warn('音效播放略過:', e);
+            }
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔊' : '🔇';
+            if (state.soundEnabled) playSound('click');
+            showToast(state.soundEnabled ? '已開啟遊戲音效' : '已切換為靜音模式', state.soundEnabled ? '🔊' : '🔇');
+        }
+
+        // 繁體中文語音合成朗讀（優先選用 zh-TW / zh-HK 語音）
+        function speakTraditionalChinese(text, rate = 0.95) {
+            if (!('speechSynthesis' in window)) {
+                showToast('您的瀏覽器不支援語音朗讀功能', '⚠️');
+                return;
+            }
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            const voices = window.speechSynthesis.getVoices();
+            const zhVoice = voices.find(v => v.lang === 'zh-TW') ||
+                            voices.find(v => v.lang === 'zh-HK') ||
+                            voices.find(v => v.lang.includes('zh'));
+            if (zhVoice) utterance.voice = zhVoice;
+            utterance.lang = 'zh-TW';
+            utterance.rate = rate;
+            utterance.pitch = 1.05;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // 預載語音清單
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+        }
+
+        // 提示訊息橫幅
+        let toastTimer = null;
+        function showToast(text, icon = '✨') {
+            const banner = document.getElementById('toast-banner');
+            document.getElementById('toast-text').textContent = text;
+            document.getElementById('toast-icon').textContent = icon;
+            banner.classList.remove('opacity-0', 'translate-y-4');
+            banner.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.add('opacity-0', 'translate-y-4');
+                banner.classList.remove('opacity-100', 'translate-y-0');
+            }, 2400);
+        }
+
+        // 增加星星與更新徽章
+        function addStars(amount) {
+            state.stars += amount;
+            const starEl = document.getElementById('total-stars');
+            starEl.textContent = state.stars;
+            starEl.parentElement.classList.add('scale-110');
+            setTimeout(() => starEl.parentElement.classList.remove('scale-110'), 250);
+        }
+
+        function unlockBadge(levelNum) {
+            if (!state.badges[levelNum]) {
+                state.badges[levelNum] = true;
+                const badgeEl = document.getElementById(`badge-${levelNum}`);
+                if (badgeEl) {
+                    badgeEl.className = 'w-6 h-6 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 text-white flex items-center justify-center text-xs font-black shadow-sm scale-110 transition-all';
+                }
+            }
+        }
+
+        // ==========================================
+        // 3. 分頁切換邏輯
+        // ==========================================
+        function switchTab(tabIndex) {
+            playSound('click');
+            state.currentTab = tabIndex;
+
+            // 更新分頁按鈕樣式
+            const tabColors = {
+                1: 'from-rose-500 to-pink-500',
+                2: 'from-amber-500 to-orange-500',
+                3: 'from-emerald-500 to-teal-500',
+                4: 'from-indigo-500 to-purple-600'
+            };
+
+            for (let i = 1; i <= 4; i++) {
+                const btn = document.getElementById(`tab-${i}`);
+                const sec = document.getElementById(`section-${i}`);
+                if (i === tabIndex) {
+                    btn.className = `nav-tab active flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl font-bold text-sm sm:text-base bg-gradient-to-r ${tabColors[i]} text-white shadow`;
+                    sec.classList.remove('hidden');
+                } else {
+                    btn.className = `nav-tab flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl font-bold text-sm sm:text-base bg-white text-slate-600 hover:bg-slate-50 border-2 border-slate-200`;
+                    sec.classList.add('hidden');
+                }
+            }
+
+            // 切換到寫字練習時重新調整畫布尺寸
+            if (tabIndex === 1) {
+                setTimeout(resizeWritingCanvas, 50);
+            }
+        }
+
+        // ==========================================
+        // 4. 第一部分：寫字練習邏輯（米字格手寫板）
+        // ==========================================
+        let currentWriteIndex = 0;
+        let brushColor = '#1e293b';
+        let brushSize = 12;
+        let showGuide = true;
+        let strokes = []; // 儲存所有筆畫以便復原與重繪
+        let currentStroke = null;
+        let isDrawing = false;
+
+        function initWriteSection() {
+            const selector = document.getElementById('write-word-selector');
+            selector.innerHTML = '';
+            VOCABULARY_DATA.forEach((item, idx) => {
+                const btn = document.createElement('button');
+                btn.id = `write-word-btn-${idx}`;
+                btn.onclick = () => selectWriteWord(idx);
+                btn.className = `game-btn px-4 py-2 rounded-2xl font-black text-base sm:text-lg border-2 transition flex items-center gap-1.5`;
+                btn.innerHTML = `<span>${item.word}</span><span id="write-check-${idx}" class="text-xs hidden">✅</span>`;
+                selector.appendChild(btn);
+            });
+            selectWriteWord(0);
+            setupCanvasEvents();
+        }
+
+        function selectWriteWord(index) {
+            playSound('click');
+            currentWriteIndex = index;
+            const item = VOCABULARY_DATA[index];
+
+            // 更新按鈕樣式
+            VOCABULARY_DATA.forEach((_, idx) => {
+                const btn = document.getElementById(`write-word-btn-${idx}`);
+                if (idx === index) {
+                    btn.className = 'game-btn px-4 py-2 rounded-2xl font-black text-base sm:text-lg bg-rose-500 text-white border-2 border-rose-600 shadow-md';
+                } else {
+                    btn.className = 'game-btn px-4 py-2 rounded-2xl font-bold text-base sm:text-lg bg-white text-slate-700 border-2 border-rose-200 hover:bg-rose-50';
+                }
+            });
+
+            // 更新左側卡片資訊
+            document.getElementById('write-illustration').innerHTML = item.svg;
+            document.getElementById('write-pinyin').textContent = item.pinyin;
+            document.getElementById('write-target-title').textContent = item.word;
+            document.getElementById('write-meaning').textContent = item.meaning;
+
+            // 清空畫布並重繪米字格與描紅底字
+            strokes = [];
+            resizeWritingCanvas();
+        }
+
+        function speakCurrentWriteWord(rate) {
+            playSound('click');
+            speakTraditionalChinese(VOCABULARY_DATA[currentWriteIndex].word, rate);
+        }
+
+        function setBrushColor(color) {
+            playSound('click');
+            brushColor = color;
+            document.querySelectorAll('.color-btn').forEach(btn => {
+                if (btn.dataset.color === color) {
+                    btn.classList.add('ring-2', 'ring-offset-2', 'ring-slate-800', 'scale-110');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-offset-2', 'ring-slate-800', 'scale-110');
+                }
+            });
+        }
+
+        function setBrushSize(size) {
+            playSound('click');
+            brushSize = size;
+            document.querySelectorAll('.size-btn').forEach(btn => {
+                if (parseInt(btn.dataset.size) === size) {
+                    btn.className = 'size-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500 text-white border border-rose-500';
+                } else {
+                    btn.className = 'size-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300';
+                }
+            });
+        }
+
+        function toggleGuideText() {
+            playSound('click');
+            showGuide = !showGuide;
+            const btn = document.getElementById('guide-toggle-btn');
+            btn.textContent = showGuide ? '👁️ 描紅底字：開' : '🙈 描紅底字：關';
+            redrawWritingCanvas();
+        }
+
+        function resizeWritingCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const canvas = document.getElementById('writing-canvas');
+            if (!wrapper || !canvas) return;
+            const rect = wrapper.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            const width = Math.max(200, Math.round(rect.width));
+            const height = Math.max(100, Math.round(rect.height));
+
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            redrawWritingCanvas();
+        }
+
+        function redrawWritingCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const canvas = document.getElementById('writing-canvas');
+            if (!wrapper || !canvas) return;
+
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const w = canvas.width / dpr;
+            const h = canvas.height / dpr;
+            if (w <= 0 || h <= 0) return;
+
+            ctx.save();
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+
+            const word = VOCABULARY_DATA[currentWriteIndex].word;
+            const chars = Array.from(word);
+            const charCount = Math.max(1, chars.length);
+            const cellW = w / charCount;
+
+            // 動態繪製每個字的米字格，確保所有字皆完整容納於畫布內
+            for (let i = 0; i < charCount; i++) {
+                const offsetX = i * cellW;
+                ctx.save();
+                ctx.strokeStyle = '#FDA4AF';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([6, 6]);
+
+                // 橫中線與直中線
+                ctx.beginPath();
+                ctx.moveTo(offsetX, h / 2);
+                ctx.lineTo(offsetX + cellW, h / 2);
+                ctx.moveTo(offsetX + cellW / 2, 0);
+                ctx.lineTo(offsetX + cellW / 2, h);
+                // 兩條對角斜線
+                ctx.moveTo(offsetX, 0);
+                ctx.lineTo(offsetX + cellW, h);
+                ctx.moveTo(offsetX + cellW, 0);
+                ctx.lineTo(offsetX, h);
+                ctx.stroke();
+
+                // 單格邊框實線
+                ctx.setLineDash([]);
+                ctx.strokeStyle = '#FB7185';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(offsetX, 0, cellW, h);
+                ctx.restore();
+            }
+
+            // 繪製描紅底紋繁體字（依單格寬高取最小值計算字級，絕不溢出或裁切）
+            if (showGuide) {
+                const fontSize = Math.floor(Math.min(cellW, h) * 0.76);
+                ctx.save();
+                ctx.fillStyle = 'rgba(225, 29, 72, 0.16)';
+                ctx.font = `900 ${fontSize}px "BiauKai", "DFKai-SB", "KaiTi", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                chars.forEach((ch, idx) => {
+                    const centerX = idx * cellW + cellW * 0.5;
+                    const centerY = h * 0.52;
+                    ctx.fillText(ch, centerX, centerY, cellW * 0.88);
+                });
+                ctx.restore();
+            }
+
+            // 重繪玩家已書寫的筆畫（以邏輯座標繪製）
+            strokes.forEach(stroke => {
+                if (stroke.points.length < 1) return;
+                ctx.save();
+                ctx.strokeStyle = stroke.color;
+                ctx.lineWidth = stroke.size;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
+                if (stroke.points.length === 1) {
+                    ctx.lineTo(stroke.points[0].x + 0.1, stroke.points[0].y + 0.1);
+                } else {
+                    for (let i = 1; i < stroke.points.length; i++) {
+                        ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+                    }
+                }
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            ctx.restore();
+        }
+
+        function setupCanvasEvents() {
+            const canvas = document.getElementById('writing-canvas');
+            let activePointerId = null;
+
+            // 使用 getBoundingClientRect() 動態計算指標相對於畫布邏輯尺寸的精確座標
+            const getAccuratePos = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                const logicalW = canvas.width / dpr;
+                const logicalH = canvas.height / dpr;
+
+                const clientX = e.touches && e.touches.length > 0 ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches && e.touches.length > 0 ? e.touches[0].clientY : e.clientY;
+
+                const scaleX = rect.width > 0 ? logicalW / rect.width : 1;
+                const scaleY = rect.height > 0 ? logicalH / rect.height : 1;
+
+                return {
+                    x: (clientX - rect.left) * scaleX,
+                    y: (clientY - rect.top) * scaleY
+                };
+            };
+
+            const startDraw = (e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                e.preventDefault();
+                if (canvas.setPointerCapture && e.pointerId !== undefined) {
+                    try {
+                        canvas.setPointerCapture(e.pointerId);
+                        activePointerId = e.pointerId;
+                    } catch (_) {}
+                }
+                isDrawing = true;
+                const pos = getAccuratePos(e);
+                currentStroke = { color: brushColor, size: brushSize, points: [pos] };
+                strokes.push(currentStroke);
+                redrawWritingCanvas();
+            };
+
+            const moveDraw = (e) => {
+                if (!isDrawing) return;
+                if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+                e.preventDefault();
+                const pos = getAccuratePos(e);
+                currentStroke.points.push(pos);
+                redrawWritingCanvas();
+            };
+
+            const endDraw = (e) => {
+                if (!isDrawing) return;
+                if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+                if (canvas.releasePointerCapture && e.pointerId !== undefined) {
+                    try {
+                        canvas.releasePointerCapture(e.pointerId);
+                    } catch (_) {}
+                }
+                isDrawing = false;
+                activePointerId = null;
+                currentStroke = null;
+            };
+
+            if (window.PointerEvent) {
+                canvas.addEventListener('pointerdown', startDraw);
+                canvas.addEventListener('pointermove', moveDraw);
+                canvas.addEventListener('pointerup', endDraw);
+                canvas.addEventListener('pointercancel', endDraw);
+            } else {
+                canvas.addEventListener('mousedown', startDraw);
+                canvas.addEventListener('mousemove', moveDraw);
+                window.addEventListener('mouseup', endDraw);
+
+                canvas.addEventListener('touchstart', startDraw, { passive: false });
+                canvas.addEventListener('touchmove', moveDraw, { passive: false });
+                canvas.addEventListener('touchend', endDraw);
+            }
+
+            // 監聽容器尺寸變化，確保視窗縮放或旋轉螢幕時畫布比例與所有文字即時自適應
+            if (window.ResizeObserver) {
+                const observer = new ResizeObserver(() => {
+                    if (state.currentTab === 1) resizeWritingCanvas();
+                });
+                observer.observe(document.getElementById('canvas-wrapper'));
+            }
+            window.addEventListener('resize', () => {
+                if (state.currentTab === 1) resizeWritingCanvas();
+            });
+        }
+
+        function undoStroke() {
+            if (strokes.length === 0) return;
+            playSound('click');
+            strokes.pop();
+            redrawWritingCanvas();
+        }
+
+        function clearCanvas() {
+            playSound('click');
+            strokes = [];
+            redrawWritingCanvas();
+        }
+
+        function completeWritingWord() {
+            if (strokes.length < 2) {
+                playSound('error');
+                showToast('請先在米字格內練習寫字再領取星星喔！', '✍️');
+                return;
+            }
+            const item = VOCABULARY_DATA[currentWriteIndex];
+            playSound('success');
+            speakTraditionalChinese(`寫得真棒！${item.word}`, 1.0);
+
+            if (!state.completedWords.has(item.id)) {
+                state.completedWords.add(item.id);
+                document.getElementById(`write-check-${currentWriteIndex}`).classList.remove('hidden');
+                addStars(2);
+                showToast(`太棒了！完成「${item.word}」書寫，獲得 2 顆星星！`, '🌟');
+                if (state.completedWords.size === VOCABULARY_DATA.length) {
+                    unlockBadge(1);
+                    setTimeout(() => showToast('恭喜解鎖「寫字小達人」徽章！', '🏆'), 1600);
+                }
+            } else {
+                addStars(1);
+                showToast(`再次練習「${item.word}」，獲得 1 顆勤勞星星！`, '⭐');
+            }
+        }
+
+        // ==========================================
+        // 5. 第二部分：配對圖卡邏輯
+        // ==========================================
+        let selectedImageId = null;
+        let selectedWordId = null;
+        let matchedIds = new Set();
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function initMatchGame() {
+            selectedImageId = null;
+            selectedWordId = null;
+            matchedIds.clear();
+            document.getElementById('match-progress').textContent = '0';
+
+            const imgCol = document.getElementById('match-images-col');
+            const wordCol = document.getElementById('match-words-col');
+            imgCol.innerHTML = '';
+            wordCol.innerHTML = '';
+
+            const shuffledImages = shuffleArray(VOCABULARY_DATA);
+            const shuffledWords = shuffleArray(VOCABULARY_DATA);
+
+            shuffledImages.forEach(item => {
+                const card = document.createElement('button');
+                card.id = `match-img-${item.id}`;
+                card.onclick = () => handleMatchSelect('image', item.id);
+                card.className = 'game-btn bg-white hover:bg-amber-100/60 border-2 border-amber-300 rounded-2xl p-3 flex items-center gap-3.5 text-left transition-all';
+                card.innerHTML = `
+                    <div class="shrink-0">${item.svg}</div>
+                    <div>
+                        <span class="text-xs font-bold text-amber-600 block">情境提示</span>
+                        <span class="text-sm sm:text-base font-bold text-slate-700">${item.sceneDesc}</span>
+                    </div>
+                `;
+                imgCol.appendChild(card);
+            });
+
+            shuffledWords.forEach(item => {
+                const card = document.createElement('button');
+                card.id = `match-word-${item.id}`;
+                card.onclick = () => handleMatchSelect('word', item.id);
+                card.className = 'game-btn bg-white hover:bg-sky-100/60 border-2 border-sky-300 rounded-2xl p-4 flex items-center justify-between transition-all min-h-[88px]';
+                card.innerHTML = `
+                    <div>
+                        <span class="text-2xl sm:text-3xl font-black text-slate-800 tracking-widest">${item.word}</span>
+                        <span class="text-xs text-slate-400 block mt-0.5">${item.pinyin.split('|')[1]}</span>
+                    </div>
+                    <span class="text-xl bg-sky-100 text-sky-600 w-10 h-10 rounded-full flex items-center justify-center">🔊</span>
+                `;
+                wordCol.appendChild(card);
+            });
+        }
+
+        function handleMatchSelect(type, id) {
+            if (matchedIds.has(id)) return;
+            playSound('click');
+
+            if (type === 'image') {
+                // 取消舊選取
+                if (selectedImageId) {
+                    const prev = document.getElementById(`match-img-${selectedImageId}`);
+                    if (prev && !matchedIds.has(selectedImageId)) {
+                        prev.classList.remove('ring-4', 'ring-amber-400', 'bg-amber-100');
+                    }
+                }
+                selectedImageId = id;
+                document.getElementById(`match-img-${id}`).classList.add('ring-4', 'ring-amber-400', 'bg-amber-100');
+            } else {
+                const item = VOCABULARY_DATA.find(v => v.id === id);
+                speakTraditionalChinese(item.word, 1.0);
+                if (selectedWordId) {
+                    const prev = document.getElementById(`match-word-${selectedWordId}`);
+                    if (prev && !matchedIds.has(selectedWordId)) {
+                        prev.classList.remove('ring-4', 'ring-sky-400', 'bg-sky-100');
+                    }
+                }
+                selectedWordId = id;
+                document.getElementById(`match-word-${id}`).classList.add('ring-4', 'ring-sky-400', 'bg-sky-100');
+            }
+
+            // 當兩邊皆有選取時進行核對
+            if (selectedImageId && selectedWordId) {
+                const imgCard = document.getElementById(`match-img-${selectedImageId}`);
+                const wordCard = document.getElementById(`match-word-${selectedWordId}`);
+
+                if (selectedImageId === selectedWordId) {
+                    // 配對成功
+                    playSound('success');
+                    matchedIds.add(selectedImageId);
+                    document.getElementById('match-progress').textContent = matchedIds.size;
+
+                    imgCard.className = 'bg-emerald-100 border-2 border-emerald-400 rounded-2xl p-3 flex items-center gap-3.5 text-left opacity-80 cursor-default';
+                    wordCard.className = 'bg-emerald-100 border-2 border-emerald-400 rounded-2xl p-4 flex items-center justify-between opacity-80 cursor-default min-h-[88px]';
+                    wordCard.querySelector('span:last-child').textContent = '✅';
+
+                    addStars(2);
+                    showToast('配對成功！獲得 2 顆星星！', '🎉');
+
+                    selectedImageId = null;
+                    selectedWordId = null;
+
+                    if (matchedIds.size === VOCABULARY_DATA.length) {
+                        playSound('fanfare');
+                        unlockBadge(2);
+                        setTimeout(() => showToast('太厲害了！全部圖卡配對完成，獲得「配對神射手」徽章！', '🏆'), 800);
+                    }
+                } else {
+                    // 配對錯誤
+                    playSound('error');
+                    imgCard.classList.add('animate-shake', 'border-rose-500');
+                    wordCard.classList.add('animate-shake', 'border-rose-500');
+                    showToast('哎呀，這張圖卡和詞語不符喔，再試一次！', '🤔');
+
+                    const tmpImg = imgCard;
+                    const tmpWord = wordCard;
+                    selectedImageId = null;
+                    selectedWordId = null;
+
+                    setTimeout(() => {
+                        tmpImg.classList.remove('animate-shake', 'border-rose-500', 'ring-4', 'ring-amber-400', 'bg-amber-100');
+                        tmpWord.classList.remove('animate-shake', 'border-rose-500', 'ring-4', 'ring-sky-400', 'bg-sky-100');
+                    }, 500);
+                }
+            }
+        }
+
+        // ==========================================
+        // 6. 第三部分：聆聽選詞邏輯
+        // ==========================================
+        let listenQuestions = [];
+        let listenIndex = 0;
+        let listenAnswered = false;
+
+        function initListenGame() {
+            listenQuestions = shuffleArray(VOCABULARY_DATA);
+            listenIndex = 0;
+            renderListenQuestion();
+        }
+
+        function renderListenQuestion() {
+            listenAnswered = false;
+            const current = listenQuestions[listenIndex];
+            document.getElementById('listen-q-num').textContent = listenIndex + 1;
+            document.getElementById('listen-hint-box').classList.add('hidden');
+            document.getElementById('listen-feedback').classList.add('hidden');
+
+            // 組合正確答案與 3 個易混淆干擾項
+            const options = shuffleArray([current.word, ...current.distractors]);
+            const grid = document.getElementById('listen-options-grid');
+            grid.innerHTML = '';
+
+            options.forEach(optWord => {
+                const btn = document.createElement('button');
+                btn.onclick = () => checkListenAnswer(optWord, btn);
+                btn.className = 'listen-opt game-btn bg-white hover:bg-emerald-50 border-3 border-emerald-200 rounded-2xl py-6 px-4 text-2xl sm:text-3xl font-black text-slate-800 tracking-widest shadow-sm';
+                btn.textContent = optWord;
+                grid.appendChild(btn);
+            });
+
+            // 若目前在聆聽分頁則自動朗讀一次
+            if (state.currentTab === 3) {
+                setTimeout(() => speakTraditionalChinese(current.word, 0.95), 350);
+            }
+        }
+
+        function playListenQuestion(rate) {
+            playSound('click');
+            const current = listenQuestions[listenIndex];
+            speakTraditionalChinese(current.word, rate);
+        }
+
+        function checkListenAnswer(selectedWord, btnEl) {
+            if (listenAnswered) return;
+            const current = listenQuestions[listenIndex];
+
+            if (selectedWord === current.word) {
+                listenAnswered = true;
+                playSound('success');
+                btnEl.className = 'listen-opt bg-emerald-500 text-white border-3 border-emerald-600 rounded-2xl py-6 px-4 text-2xl sm:text-3xl font-black tracking-widest shadow-md scale-105 transition';
+                
+                document.getElementById('listen-hint-text').textContent = current.meaning;
+                document.getElementById('listen-hint-box').classList.remove('hidden');
+
+                const fb = document.getElementById('listen-feedback');
+                const fbMsg = document.getElementById('listen-feedback-msg');
+                const nextBtn = document.getElementById('listen-next-btn');
+
+                fbMsg.textContent = `🎉 答對了！正是「${current.word}」（${current.pinyin.split('|')[0].trim()}）`;
+                fbMsg.className = 'text-lg font-black mb-3 text-emerald-700';
+                nextBtn.textContent = listenIndex < listenQuestions.length - 1 ? '下一題 ➡️' : '完成關卡領徽章 🏆';
+                fb.classList.remove('hidden');
+
+                addStars(2);
+                showToast('聽力辨識正確！獲得 2 顆星星！', '🎧');
+            } else {
+                playSound('error');
+                btnEl.classList.add('animate-shake', 'bg-rose-100', 'border-rose-400', 'text-rose-700');
+                document.getElementById('listen-hint-text').textContent = current.meaning;
+                document.getElementById('listen-hint-box').classList.remove('hidden');
+                showToast('再聽一次看看，提示已經顯示在上方囉！', '👂');
+                setTimeout(() => {
+                    btnEl.classList.remove('animate-shake', 'bg-rose-100', 'border-rose-400', 'text-rose-700');
+                }, 600);
+            }
+        }
+
+        function nextListenQuestion() {
+            playSound('click');
+            if (listenIndex < listenQuestions.length - 1) {
+                listenIndex++;
+                renderListenQuestion();
+            } else {
+                playSound('fanfare');
+                unlockBadge(3);
+                showToast('恭喜完成所有聽力測驗，解鎖「順風耳高手」徽章！', '🏆');
+                initListenGame();
+            }
+        }
+
+        // ==========================================
+        // 7. 第四部分：選詞成句邏輯
+        // ==========================================
+        let sentenceQuestions = [];
+        let sentenceIndex = 0;
+        let bankTokens = [];
+        let selectedTokens = [];
+        let sentenceSolved = false;
+
+        function initSentenceGame() {
+            sentenceQuestions = shuffleArray(VOCABULARY_DATA);
+            sentenceIndex = 0;
+            loadSentenceQuestion();
+        }
+
+        function loadSentenceQuestion() {
+            sentenceSolved = false;
+            const current = sentenceQuestions[sentenceIndex];
+            document.getElementById('sentence-q-num').textContent = sentenceIndex + 1;
+            document.getElementById('sentence-keyword').textContent = current.word;
+            document.getElementById('sentence-feedback').classList.add('hidden');
+            document.getElementById('sentence-check-btn').classList.remove('hidden');
+            document.getElementById('sentence-next-btn').classList.add('hidden');
+
+            // 將句子詞塊加上唯一索引並打亂
+            const rawTokens = current.sentenceParts.map((text, idx) => ({ id: idx, text }));
+            bankTokens = shuffleArray(rawTokens);
+            selectedTokens = [];
+            renderSentenceBoxes();
+        }
+
+        function renderSentenceBoxes() {
+            const answerBox = document.getElementById('sentence-answer-box');
+            const bankBox = document.getElementById('sentence-bank-box');
+
+            // 渲染作答區
+            answerBox.innerHTML = '';
+            if (selectedTokens.length === 0) {
+                answerBox.innerHTML = `<span class="text-slate-400 text-sm font-medium w-full text-center">點擊下方的詞語積木放入這裡...</span>`;
+            } else {
+                selectedTokens.forEach((token, idx) => {
+                    const chip = document.createElement('button');
+                    chip.onclick = () => removeTokenFromAnswer(idx);
+                    chip.className = 'game-btn bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base sm:text-lg px-4 py-2.5 rounded-xl shadow animate-pop';
+                    chip.textContent = token.text;
+                    answerBox.appendChild(chip);
+                });
+            }
+
+            // 渲染詞塊庫
+            bankBox.innerHTML = '';
+            bankTokens.forEach((token, idx) => {
+                const chip = document.createElement('button');
+                chip.onclick = () => addTokenToAnswer(idx);
+                chip.className = 'game-btn bg-white hover:bg-indigo-100 text-indigo-900 border-2 border-indigo-300 font-bold text-base sm:text-lg px-4 py-2.5 rounded-xl';
+                chip.textContent = token.text;
+                bankBox.appendChild(chip);
+            });
+        }
+
+        function addTokenToAnswer(bankIdx) {
+            if (sentenceSolved) return;
+            playSound('click');
+            const [token] = bankTokens.splice(bankIdx, 1);
+            selectedTokens.push(token);
+            renderSentenceBoxes();
+        }
+
+        function removeTokenFromAnswer(ansIdx) {
+            if (sentenceSolved) return;
+            playSound('click');
+            const [token] = selectedTokens.splice(ansIdx, 1);
+            bankTokens.push(token);
+            renderSentenceBoxes();
+        }
+
+        function resetCurrentSentence() {
+            if (sentenceSolved) return;
+            playSound('click');
+            bankTokens = shuffleArray([...bankTokens, ...selectedTokens]);
+            selectedTokens = [];
+            renderSentenceBoxes();
+        }
+
+        function speakSentenceHint() {
+            playSound('click');
+            const current = sentenceQuestions[sentenceIndex];
+            speakTraditionalChinese(current.fullSentence, 0.9);
+        }
+
+        function checkSentenceAnswer() {
+            const current = sentenceQuestions[sentenceIndex];
+            if (bankTokens.length > 0) {
+                playSound('error');
+                showToast('還有詞語積木沒有排進去喔！', '🧩');
+                return;
+            }
+
+            const userSentence = selectedTokens.map(t => t.text).join('');
+            const fbBox = document.getElementById('sentence-feedback');
+            const fbTitle = document.getElementById('sentence-feedback-title');
+            const fbDetail = document.getElementById('sentence-feedback-detail');
+
+            fbBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-800', 'bg-rose-50', 'border-rose-300', 'text-rose-800');
+
+            if (userSentence === current.fullSentence) {
+                sentenceSolved = true;
+                playSound('success');
+                speakTraditionalChinese(current.fullSentence, 1.0);
+
+                fbBox.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-800');
+                fbTitle.textContent = `🌟 完全正確！「${current.fullSentence}」`;
+                fbDetail.textContent = current.grammarNote;
+
+                document.getElementById('sentence-check-btn').classList.add('hidden');
+                const nextBtn = document.getElementById('sentence-next-btn');
+                nextBtn.textContent = sentenceIndex < sentenceQuestions.length - 1 ? '下一題 ➡️' : '完成關卡領徽章 🏆';
+                nextBtn.classList.remove('hidden');
+
+                addStars(3);
+                showToast('造句完全正確！獲得 3 顆星星！', '🎉');
+            } else {
+                playSound('error');
+                document.getElementById('sentence-answer-box').classList.add('animate-shake');
+                setTimeout(() => document.getElementById('sentence-answer-box').classList.remove('animate-shake'), 450);
+
+                fbBox.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-800');
+                fbTitle.textContent = '🤔 語序好像還差一點點喔！';
+                fbDetail.textContent = '提示：注意「誰 + 時間 + 做什麼事情」的順序，或點擊右上角聽語音提示。';
+                showToast('語序不太通順，調整一下詞塊順序吧！', '💡');
+            }
+        }
+
+        function nextSentenceQuestion() {
+            playSound('click');
+            if (sentenceIndex < sentenceQuestions.length - 1) {
+                sentenceIndex++;
+                loadSentenceQuestion();
+            } else {
+                playSound('fanfare');
+                unlockBadge(4);
+                showToast('太優秀了！全部造句通關，解鎖「造句大作家」徽章！', '🏆');
+                initSentenceGame();
+            }
+        }
+
+        // ==========================================
+        // 8. 網站載入初始化
+        // ==========================================
+        window.onload = function () {
+            initWriteSection();
+            initMatchGame();
+            initListenGame();
+            initSentenceGame();
+        };
+    </script>
+</body>
+</html>
